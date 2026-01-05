@@ -298,6 +298,18 @@ export default function LabXRayPage() {
                 <span className="font-semibold">X-ray</span>
               </button>
             </Link>
+            <Link href="/lab-xray/lab/billing">
+              <button className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 text-white rounded-xl shadow-lg hover:bg-emerald-700 transition-all transform hover:scale-[1.02] active:scale-[0.98]">
+                <FileText size={18} />
+                <span className="font-semibold">Lab Billing</span>
+              </button>
+            </Link>
+            <Link href="/lab-xray/xray/billing">
+              <button className="flex items-center gap-2 px-6 py-2.5 bg-purple-600 text-white rounded-xl shadow-lg hover:bg-purple-700 transition-all transform hover:scale-[1.02] active:scale-[0.98]">
+                <FileText size={18} />
+                <span className="font-semibold">X-ray Billing</span>
+              </button>
+            </Link>
           </div>
         </div>
       </div>

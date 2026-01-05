@@ -22,10 +22,13 @@ import {
     CheckCircle,
     Barcode,
     FileText,
-    Upload
+    Upload,
+    Plus,
+    CheckCircle as CheckCircleIcon
 } from 'lucide-react';
 import { generateUHID, registerNewPatient, PatientRegistrationData } from '../src/lib/patientService';
-import { getAllDoctorsSimple, Doctor } from '../src/lib/doctorService';
+import { getAllDoctorsSimple, Doctor, addDepartment } from '../src/lib/doctorService';
+import { supabase } from '../src/lib/supabase';
 import PatientRegistrationLabel from './PatientRegistrationLabel';
 import BarcodeDisplay from './BarcodeDisplay';
 import StaffSelect from '../src/components/StaffSelect';
@@ -57,6 +60,11 @@ export default function OutpatientRegistrationForm({ onComplete, onCancel }: Out
     const [isSuccess, setIsSuccess] = useState(false);
     const [registrationResult, setRegistrationResult] = useState<any>(null);
     const [documentRefreshTrigger, setDocumentRefreshTrigger] = useState(0);
+    
+    // Department management states
+    const [isAddingDepartment, setIsAddingDepartment] = useState(false);
+    const [newDeptName, setNewDeptName] = useState('');
+    const [isSubmittingDept, setIsSubmittingDept] = useState(false);
 
     const [formData, setFormData] = useState({
         // Step 1: Patient Info
@@ -117,6 +125,21 @@ export default function OutpatientRegistrationForm({ onComplete, onCancel }: Out
 
                 const depts = Array.from(new Set(allDoctors.map(d => d.department))).filter(Boolean) as string[];
                 setDepartments(depts);
+                
+                // Fetch all departments from the departments table as well
+                try {
+                    const { data: deptData, error: deptError } = await supabase
+                        .from('departments')
+                        .select('name')
+                        .eq('is_active', true);
+                    
+                    if (!deptError && deptData) {
+                        const allDeptNames = Array.from(new Set([...depts, ...deptData.map((d: { name: string }) => d.name)]));
+                        setDepartments(allDeptNames);
+                    }
+                } catch (deptError) {
+                    console.error('Error fetching departments from departments table:', deptError);
+                }
             } catch (error) {
                 console.error('Error fetching initial data:', error);
             }
@@ -175,6 +198,55 @@ export default function OutpatientRegistrationForm({ onComplete, onCancel }: Out
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
         setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleCreateDepartment = async () => {
+        if (!newDeptName.trim()) return;
+    
+        setIsSubmittingDept(true);
+        try {
+            await addDepartment(newDeptName.trim());
+                
+            // Refresh departments list
+            const { data: deptData, error: deptError } = await supabase
+                .from('departments')
+                .select('name')
+                .eq('is_active', true);
+                
+            if (!deptError && deptData) {
+                const allDeptNames = Array.from(new Set([...deptData.map((d: { name: string }) => d.name)]));
+                setDepartments(allDeptNames);
+            }
+                
+            // Set the newly created department as selected
+            setFormData(prev => ({ ...prev, doctorDept: newDeptName.trim() }));
+                
+            // Reset department creation state
+            setNewDeptName('');
+            setIsAddingDepartment(false);
+        } catch (error: any) {
+            console.error('Error adding department:', error);
+                
+            // Check if it's a duplicate key error
+            if (error.message && error.message.includes('duplicate key value violates unique constraint')) {
+                // Department already exists, so let's add it to our local list and select it
+                const allDeptNames = [...departments, newDeptName.trim()];
+                setDepartments(Array.from(new Set(allDeptNames)));
+                    
+                // Set the department as selected
+                setFormData(prev => ({ ...prev, doctorDept: newDeptName.trim() }));
+                    
+                // Reset department creation state
+                setNewDeptName('');
+                setIsAddingDepartment(false);
+                    
+                alert('Department already exists and has been selected.');
+            } else {
+                alert('Failed to add department. It might already exist. Error: ' + (error.message || error));
+            }
+        } finally {
+            setIsSubmittingDept(false);
+        }
     };
 
     const nextStep = () => setStep(2);
@@ -751,18 +823,63 @@ export default function OutpatientRegistrationForm({ onComplete, onCancel }: Out
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                                 <div>
                                     <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Department</label>
-                                    <select
-                                        name="doctorDept"
-                                        value={formData.doctorDept}
-                                        onChange={handleInputChange}
-                                        className="w-full px-4 py-2.5 border border-purple-200 rounded-xl bg-white"
-                                        required
-                                    >
-                                        <option value="">Select Department</option>
-                                        {departments.map(dept => (
-                                            <option key={dept} value={dept}>{dept}</option>
-                                        ))}
-                                    </select>
+                                    <div className="flex gap-2">
+                                        {isAddingDepartment ? (
+                                            <div className="flex-1 flex gap-2">
+                                                <input
+                                                    type="text"
+                                                    value={newDeptName}
+                                                    onChange={(e) => setNewDeptName(e.target.value)}
+                                                    placeholder="Department Name"
+                                                    className="flex-1 px-3 py-2.5 border border-purple-200 rounded-xl bg-white"
+                                                    autoFocus
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={handleCreateDepartment}
+                                                    disabled={isSubmittingDept || !newDeptName.trim()}
+                                                    className="p-2 bg-green-500 text-white rounded-xl hover:bg-green-600 disabled:opacity-50 transition-colors"
+                                                    title="Save Department"
+                                                >
+                                                    <CheckCircle size={16} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setIsAddingDepartment(false);
+                                                        setNewDeptName('');
+                                                    }}
+                                                    className="p-2 bg-gray-200 text-gray-600 rounded-xl hover:bg-gray-300 transition-colors"
+                                                    title="Cancel"
+                                                >
+                                                    <X size={16} />
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <select
+                                                    name="doctorDept"
+                                                    value={formData.doctorDept}
+                                                    onChange={handleInputChange}
+                                                    className="w-full px-4 py-2.5 border border-purple-200 rounded-xl bg-white"
+                                                    required
+                                                >
+                                                    <option value="">Select Department</option>
+                                                    {departments.map(dept => (
+                                                        <option key={dept} value={dept}>{dept}</option>
+                                                    ))}
+                                                </select>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setIsAddingDepartment(true)}
+                                                    className="p-2 bg-purple-100 text-purple-600 border border-purple-200 rounded-xl hover:bg-purple-200 transition-colors"
+                                                    title="Add New Department"
+                                                >
+                                                    <Plus size={16} />
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
                                 </div>
                                 <div>
                                     <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Doctor Name</label>

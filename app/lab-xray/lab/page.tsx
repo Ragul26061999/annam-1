@@ -315,6 +315,12 @@ export default function LabOrderPage() {
                         <span className="font-bold tracking-tight">Return to Dashboard</span>
                     </Link>
                     <div className="flex items-center gap-3">
+                        <Link href="/lab-xray/lab/billing">
+                            <button className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-100 hover:bg-emerald-100 transition-colors">
+                                <FileText size={16} />
+                                <span className="text-xs font-bold uppercase tracking-wider">Lab Billing</span>
+                            </button>
+                        </Link>
                         <div className="flex items-center gap-2 px-4 py-2 bg-teal-50 text-teal-700 rounded-xl border border-teal-100">
                             <Clock size={16} />
                             <span className="text-xs font-bold uppercase tracking-wider">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</span>

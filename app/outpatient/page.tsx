@@ -413,6 +413,11 @@ function OutpatientPageContent() {
               View All Patients
             </button>
           </Link>
+          <Link href="/outpatient/billing">
+            <button className="text-sm bg-white px-3 py-1.5 rounded-lg border border-gray-200 hover:border-green-300 hover:bg-green-50 transition-colors flex items-center gap-1">
+              Billing <ArrowRight className="h-3 w-3" />
+            </button>
+          </Link>
         </div>
       </div>
 

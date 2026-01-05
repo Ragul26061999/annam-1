@@ -295,6 +295,12 @@ export default function XrayOrderPage() {
                         <span className="font-bold tracking-tight text-sm uppercase">Diagnostics Central</span>
                     </Link>
                     <div className="flex items-center gap-3">
+                        <Link href="/lab-xray/xray/billing">
+                            <button className="flex items-center gap-2 px-4 py-2 bg-purple-50 text-purple-700 rounded-xl border border-purple-100 hover:bg-purple-100 transition-colors">
+                                <FileText size={16} />
+                                <span className="text-xs font-bold uppercase tracking-wider">X-ray Billing</span>
+                            </button>
+                        </Link>
                         <div className="flex items-center gap-2 px-4 py-2 bg-cyan-50 text-cyan-700 rounded-xl border border-cyan-100 shadow-sm">
                             <Clock size={16} />
                             <span className="text-xs font-black uppercase tracking-wider">{new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
