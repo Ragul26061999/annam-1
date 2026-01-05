@@ -17,7 +17,7 @@ import {
   Edit
 } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { getAllDoctorsSimple, createDoctor, updateDoctor, getAllSpecializations, getAllDepartments, addDepartment, deleteDoctor, type Doctor, type DoctorRegistrationData } from '../../src/lib/doctorService';
+import { getAllDoctorsSimple, createDoctor, updateDoctor, getAllSpecializations, getAllDepartments, addDepartment, addSpecialization, deleteDoctor, type Doctor, type DoctorRegistrationData } from '../../src/lib/doctorService';
 import { supabase } from '../../src/lib/supabase';
 import DoctorForm, { DoctorFormData } from '@/components/DoctorForm';
 
@@ -359,6 +359,16 @@ export default function DoctorsPage() {
       await loadDepartments();
     } catch (error) {
       console.error('Error in handleCreateDepartment:', error);
+      throw error;
+    }
+  };
+
+  const handleCreateSpecialization = async (name: string) => {
+    try {
+      await addSpecialization(name);
+      await loadSpecializations();
+    } catch (error) {
+      console.error('Error in handleCreateSpecialization:', error);
       throw error;
     }
   };
@@ -747,6 +757,7 @@ export default function DoctorsPage() {
         isEditing={false}
         title="Add New Doctor"
         onAddDepartment={handleCreateDepartment}
+        onAddSpecialization={handleCreateSpecialization}
       />
 
       {/* Edit Doctor Modal */}
@@ -761,6 +772,7 @@ export default function DoctorsPage() {
         isEditing={true}
         title="Edit Doctor"
         onAddDepartment={handleCreateDepartment}
+        onAddSpecialization={handleCreateSpecialization}
       />
     </div>
   );

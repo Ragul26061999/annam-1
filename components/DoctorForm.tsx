@@ -46,6 +46,7 @@ interface DoctorFormProps {
   isEditing?: boolean;
   title?: string;
   onAddDepartment?: (name: string) => Promise<void>;
+  onAddSpecialization?: (name: string) => Promise<void>;
 }
 
 const DoctorForm: React.FC<DoctorFormProps> = ({
@@ -58,11 +59,16 @@ const DoctorForm: React.FC<DoctorFormProps> = ({
   departments,
   isEditing = false,
   title,
-  onAddDepartment
+  onAddDepartment,
+  onAddSpecialization
 }) => {
   const [isAddingDepartment, setIsAddingDepartment] = useState(false);
   const [newDeptName, setNewDeptName] = useState('');
   const [isSubmittingDept, setIsSubmittingDept] = useState(false);
+
+  const [isAddingSpecialization, setIsAddingSpecialization] = useState(false);
+  const [newSpecName, setNewSpecName] = useState('');
+  const [isSubmittingSpec, setIsSubmittingSpec] = useState(false);
 
   if (!isOpen) return null;
 
@@ -75,11 +81,28 @@ const DoctorForm: React.FC<DoctorFormProps> = ({
       setFormData({ ...formData, department: newDeptName.trim() });
       setNewDeptName('');
       setIsAddingDepartment(false);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error adding department:', error);
-      alert('Failed to add department. It might already exist.');
+      alert(error.message || 'Failed to add department. It might already exist.');
     } finally {
       setIsSubmittingDept(false);
+    }
+  };
+
+  const handleAddSpec = async () => {
+    if (!newSpecName.trim() || !onAddSpecialization) return;
+
+    setIsSubmittingSpec(true);
+    try {
+      await onAddSpecialization(newSpecName.trim());
+      setFormData({ ...formData, specialization: newSpecName.trim() });
+      setNewSpecName('');
+      setIsAddingSpecialization(false);
+    } catch (error: any) {
+      console.error('Error adding specialization:', error);
+      alert(error.message || 'Failed to add specialization. It might already exist.');
+    } finally {
+      setIsSubmittingSpec(false);
     }
   };
 
@@ -180,16 +203,61 @@ const DoctorForm: React.FC<DoctorFormProps> = ({
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Specialization</label>
-                    <select
-                      value={formData.specialization}
-                      onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white/80 backdrop-blur-sm"
-                    >
-                      <option value="">Select Specialization</option>
-                      {specializations.map(spec => (
-                        <option key={spec} value={spec}>{spec}</option>
-                      ))}
-                    </select>
+                    <div className="flex gap-2">
+                      {isAddingSpecialization ? (
+                        <div className="flex-1 flex gap-2">
+                          <input
+                            type="text"
+                            value={newSpecName}
+                            onChange={(e) => setNewSpecName(e.target.value)}
+                            placeholder="Spec Name"
+                            className="flex-1 px-3 py-2 border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAddSpec}
+                            disabled={isSubmittingSpec || !newSpecName.trim()}
+                            className="p-2 bg-green-500 text-white rounded-lg hover:bg-green-600 disabled:opacity-50 transition-colors"
+                            title="Save Specialization"
+                          >
+                            <Check size={20} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsAddingSpecialization(false);
+                              setNewSpecName('');
+                            }}
+                            className="p-2 bg-gray-200 text-gray-600 rounded-lg hover:bg-gray-300 transition-colors"
+                            title="Cancel"
+                          >
+                            <X size={20} />
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <select
+                            value={formData.specialization}
+                            onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
+                            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white/80 backdrop-blur-sm"
+                          >
+                            <option value="">Select Specialization</option>
+                            {specializations.map(spec => (
+                              <option key={spec} value={spec}>{spec}</option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => setIsAddingSpecialization(true)}
+                            className="p-2 bg-blue-50 text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors"
+                            title="Add New Specialization"
+                          >
+                            <Plus size={20} />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Department</label>
@@ -324,8 +392,8 @@ const DoctorForm: React.FC<DoctorFormProps> = ({
                         <label
                           htmlFor={session.key}
                           className={`block p-4 rounded-xl border-2 cursor-pointer transition-all duration-300 ${formData.availableSessions.includes(session.key)
-                              ? 'border-orange-300 bg-gradient-to-br from-orange-50/80 to-orange-100/60 shadow-lg'
-                              : 'border-gray-200 bg-white/80 hover:border-orange-200 hover:bg-orange-50/40'
+                            ? 'border-orange-300 bg-gradient-to-br from-orange-50/80 to-orange-100/60 shadow-lg'
+                            : 'border-gray-200 bg-white/80 hover:border-orange-200 hover:bg-orange-50/40'
                             }`}
                         >
                           <div className="text-center">
@@ -418,8 +486,8 @@ const DoctorForm: React.FC<DoctorFormProps> = ({
                         key={day}
                         type="button"
                         className={`px-3 py-3 rounded-xl text-sm font-medium transition-all duration-300 border-2 ${formData.workingDays.includes(index)
-                            ? 'border-orange-300 bg-gradient-to-br from-orange-50/80 to-orange-100/60 text-orange-700 shadow-lg'
-                            : 'border-gray-200 bg-white/80 text-gray-600 hover:border-orange-200 hover:bg-orange-50/40'
+                          ? 'border-orange-300 bg-gradient-to-br from-orange-50/80 to-orange-100/60 text-orange-700 shadow-lg'
+                          : 'border-gray-200 bg-white/80 text-gray-600 hover:border-orange-200 hover:bg-orange-50/40'
                           }`}
                         onClick={() => {
                           const newWorkingDays = formData.workingDays.includes(index)

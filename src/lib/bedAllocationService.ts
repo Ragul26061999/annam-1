@@ -204,10 +204,12 @@ export async function allocateBed(allocationData: BedAllocationData): Promise<Be
     }
 
     // Handle ip_number
-    if (allocationData.ipNumber) {
-      allocationRecord.ip_number = allocationData.ipNumber;
-    } else if (availableColumns.includes('ip_number')) {
-      allocationRecord.ip_number = await getNextIPNumber();
+    if (availableColumns.includes('ip_number')) {
+      if (allocationData.ipNumber) {
+        allocationRecord.ip_number = allocationData.ipNumber;
+      } else {
+        allocationRecord.ip_number = await getNextIPNumber();
+      }
     }
 
     // Add optional columns if they exist
