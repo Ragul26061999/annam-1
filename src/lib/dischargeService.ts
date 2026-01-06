@@ -36,7 +36,8 @@ export async function createDischargeSummary(data: DischargeSummaryData) {
 
         if (error) {
             console.error('Error creating discharge summary:', error);
-            throw new Error(`Failed to create discharge summary: ${error.message}`);
+            // Provide more detailed error information
+            throw new Error(`Failed to create discharge summary: ${error.message || JSON.stringify(error)}`);
         }
 
         // Also update the bed allocation status to discharged if not already done

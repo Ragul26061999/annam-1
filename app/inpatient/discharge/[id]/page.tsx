@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -10,6 +10,9 @@ import {
 import { supabase } from '../../../../src/lib/supabase';
 import { getBedAllocationById } from '../../../../src/lib/bedAllocationService';
 import { createDischargeSummary, type DischargeSummaryData } from '../../../../src/lib/dischargeService';
+import { PrintableDischargeSummary } from '../../../../components/PrintableDischargeSummary';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 export default function DischargeSummaryPage() {
     const router = useRouter();
@@ -20,6 +23,9 @@ export default function DischargeSummaryPage() {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
+    const [consultantName, setConsultantName] = useState<string>('');
+    const [savedData, setSavedData] = useState<DischargeSummaryData | null>(null);
+    const printRef = useRef<HTMLDivElement>(null);
 
     const [formData, setFormData] = useState<Partial<DischargeSummaryData>>({
         discharge_date: new Date().toISOString().split('T')[0],
@@ -66,6 +72,19 @@ export default function DischargeSummaryPage() {
                 prescription: '',
             }));
 
+            // Fetch consultant name
+            if (allocation.doctor_id) {
+                const { data: doctor } = await supabase
+                    .from('doctors')
+                    .select('user:users(name)')
+                    .eq('id', allocation.doctor_id)
+                    .single();
+                
+                if (doctor?.user) {
+                    setConsultantName((doctor.user as any).name);
+                }
+            }
+
         } catch (err: any) {
             console.error('Error loading data:', err);
             setError(err.message || 'Failed to load data.');
@@ -80,12 +99,167 @@ export default function DischargeSummaryPage() {
         setError(null);
 
         try {
-            await createDischargeSummary(formData as DischargeSummaryData);
+            // Ensure all required fields have values
+            const completeData = {
+                ...formData,
+                allocation_id: formData.allocation_id!,
+                patient_id: formData.patient_id!,
+                uhid: formData.uhid || '',
+                patient_name: formData.patient_name || '',
+                address: formData.address || '',
+                gender: formData.gender || '',
+                age: formData.age || 0,
+                ip_number: formData.ip_number || '',
+                admission_date: formData.admission_date || new Date().toISOString().split('T')[0],
+                discharge_date: formData.discharge_date || new Date().toISOString().split('T')[0],
+                consultant_id: formData.consultant_id || '',
+                presenting_complaint: formData.presenting_complaint || '',
+                physical_findings: formData.physical_findings || '',
+                investigations: formData.investigations || '',
+                anesthesiologist: formData.anesthesiologist || '',
+                past_history: formData.past_history || '',
+                final_diagnosis: formData.final_diagnosis || '',
+                diagnosis_category: formData.diagnosis_category || 'Treatment',
+                condition_at_discharge: formData.condition_at_discharge || 'Improved',
+                follow_up_advice: formData.follow_up_advice || '',
+                prescription: formData.prescription || '',
+            } as DischargeSummaryData;
+            
+// Validate required fields
+            if (!completeData.allocation_id) {
+                throw new Error('Allocation ID is required');
+            }
+            if (!completeData.patient_id) {
+                throw new Error('Patient ID is required');
+            }
+            if (!completeData.patient_name) {
+                throw new Error('Patient name is required');
+            }
+            if (!completeData.final_diagnosis) {
+                throw new Error('Final diagnosis is required');
+            }
+            if (!completeData.presenting_complaint) {
+                throw new Error('Presenting complaint is required');
+            }
+            
+            await createDischargeSummary(completeData);
             setSuccess(true);
-            // Optional: Redirect or show print option
         } catch (err: any) {
             console.error('Error saving summary:', err);
             setError(err.message || 'Failed to save discharge summary.');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleSaveAndPrint = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setSaving(true);
+        setError(null);
+
+        try {
+            // Ensure all required fields have values
+            const completeData = {
+                ...formData,
+                allocation_id: formData.allocation_id!,
+                patient_id: formData.patient_id!,
+                uhid: formData.uhid || '',
+                patient_name: formData.patient_name || '',
+                address: formData.address || '',
+                gender: formData.gender || '',
+                age: formData.age || 0,
+                ip_number: formData.ip_number || '',
+                admission_date: formData.admission_date || new Date().toISOString().split('T')[0],
+                discharge_date: formData.discharge_date || new Date().toISOString().split('T')[0],
+                consultant_id: formData.consultant_id || '',
+                presenting_complaint: formData.presenting_complaint || '',
+                physical_findings: formData.physical_findings || '',
+                investigations: formData.investigations || '',
+                anesthesiologist: formData.anesthesiologist || '',
+                past_history: formData.past_history || '',
+                final_diagnosis: formData.final_diagnosis || '',
+                diagnosis_category: formData.diagnosis_category || 'Treatment',
+                condition_at_discharge: formData.condition_at_discharge || 'Improved',
+                follow_up_advice: formData.follow_up_advice || '',
+                prescription: formData.prescription || '',
+            } as DischargeSummaryData;
+
+            // Validate required fields
+            if (!completeData.allocation_id) {
+                throw new Error('Allocation ID is required');
+            }
+            if (!completeData.patient_id) {
+                throw new Error('Patient ID is required');
+            }
+            if (!completeData.patient_name) {
+                throw new Error('Patient name is required');
+            }
+            if (!completeData.final_diagnosis) {
+                throw new Error('Final diagnosis is required');
+            }
+            if (!completeData.presenting_complaint) {
+                throw new Error('Presenting complaint is required');
+            }
+
+            // Save the discharge summary first
+            await createDischargeSummary(completeData);
+            setSavedData(completeData);
+            
+            // Wait a bit for state to update
+            setTimeout(async () => {
+                await generatePDF();
+                setSuccess(true);
+            }, 500);
+        } catch (err: any) {
+            console.error('Error saving summary:', err);
+            setError(err.message || 'Failed to save discharge summary.');
+            setSaving(false);
+        }
+    };
+
+    const generatePDF = async () => {
+        if (!printRef.current) return;
+
+        try {
+            const element = printRef.current;
+            const canvas = await html2canvas(element, {
+                scale: 2,
+                useCORS: true,
+                logging: false,
+                backgroundColor: '#ffffff'
+            });
+
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF({
+                orientation: 'portrait',
+                unit: 'mm',
+                format: 'a4'
+            });
+
+            const imgWidth = 210; // A4 width in mm
+            const imgHeight = (canvas.height * imgWidth) / canvas.width;
+            const pageHeight = 297; // A4 height in mm
+            let heightLeft = imgHeight;
+            let position = 0;
+
+            // Add first page
+            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+            heightLeft -= pageHeight;
+
+            // Add more pages if content is longer than one page
+            while (heightLeft > 0) {
+                position = heightLeft - imgHeight;
+                pdf.addPage();
+                pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                heightLeft -= pageHeight;
+            }
+
+            // Download the PDF
+            const fileName = `Discharge_Summary_${formData.uhid}_${new Date().toISOString().split('T')[0]}.pdf`;
+            pdf.save(fileName);
+        } catch (err) {
+            console.error('Error generating PDF:', err);
+            setError('Failed to generate PDF. Please try again.');
         } finally {
             setSaving(false);
         }
@@ -393,12 +567,31 @@ export default function DischargeSummaryPage() {
                         <button
                             type="submit"
                             disabled={saving}
+                            className="px-10 py-3 bg-green-600 text-white font-bold rounded-xl hover:bg-green-700 transition-all shadow-lg shadow-green-200 flex items-center gap-2 disabled:opacity-70"
+                        >
+                            {saving ? <><Loader2 className="h-5 w-5 animate-spin" /> Saving...</> : <><Save size={20} /> Save Summary</>}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleSaveAndPrint}
+                            disabled={saving}
                             className="px-10 py-3 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 flex items-center gap-2 disabled:opacity-70"
                         >
-                            {saving ? <><Loader2 className="h-5 w-5 animate-spin" /> Saving...</> : <><Save size={20} /> Save Discharge Summary</>}
+                            {saving ? <><Loader2 className="h-5 w-5 animate-spin" /> Processing...</> : <><Printer size={20} /> Save & Print</>}
                         </button>
                     </div>
                 </form>
+            </div>
+
+            {/* Hidden printable component for PDF generation */}
+            <div style={{ position: 'absolute', left: '-9999px', top: 0 }}>
+                {(savedData || formData) && (
+                    <PrintableDischargeSummary 
+                        ref={printRef}
+                        data={(savedData || formData) as DischargeSummaryData}
+                        consultantName={consultantName}
+                    />
+                )}
             </div>
 
             <style jsx global>{`

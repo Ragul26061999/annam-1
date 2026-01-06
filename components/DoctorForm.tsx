@@ -69,6 +69,16 @@ const DoctorForm: React.FC<DoctorFormProps> = ({
   const [isAddingSpecialization, setIsAddingSpecialization] = useState(false);
   const [newSpecName, setNewSpecName] = useState('');
   const [isSubmittingSpec, setIsSubmittingSpec] = useState(false);
+  
+  // Local state to maintain updated specializations including newly added ones
+  const [localSpecializations, setLocalSpecializations] = useState<string[]>(specializations);
+  const [localDepartments, setLocalDepartments] = useState<string[]>(departments);
+
+  // Sync local specializations and departments with props when they change
+  React.useEffect(() => {
+    setLocalSpecializations(specializations);
+    setLocalDepartments(departments);
+  }, [specializations, departments]);
 
   if (!isOpen) return null;
 
@@ -78,6 +88,15 @@ const DoctorForm: React.FC<DoctorFormProps> = ({
     setIsSubmittingDept(true);
     try {
       await onAddDepartment(newDeptName.trim());
+      
+      // Add the new department to local list if not already present
+      setLocalDepartments(prev => {
+        if (!prev.includes(newDeptName.trim())) {
+          return [...prev, newDeptName.trim()].sort();
+        }
+        return prev;
+      });
+      
       setFormData({ ...formData, department: newDeptName.trim() });
       setNewDeptName('');
       setIsAddingDepartment(false);
@@ -95,9 +114,21 @@ const DoctorForm: React.FC<DoctorFormProps> = ({
     setIsSubmittingSpec(true);
     try {
       await onAddSpecialization(newSpecName.trim());
+      
+      // Add the new specialization to local list if not already present
+      setLocalSpecializations(prev => {
+        if (!prev.includes(newSpecName.trim())) {
+          return [...prev, newSpecName.trim()].sort();
+        }
+        return prev;
+      });
+      
       setFormData({ ...formData, specialization: newSpecName.trim() });
       setNewSpecName('');
-      setIsAddingSpecialization(false);
+      // Keep the input open briefly to allow parent to update specializations list
+      setTimeout(() => {
+        setIsAddingSpecialization(false);
+      }, 300);
     } catch (error: any) {
       console.error('Error adding specialization:', error);
       alert(error.message || 'Failed to add specialization. It might already exist.');
@@ -243,7 +274,7 @@ const DoctorForm: React.FC<DoctorFormProps> = ({
                             className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white/80 backdrop-blur-sm"
                           >
                             <option value="">Select Specialization</option>
-                            {specializations.map(spec => (
+                            {localSpecializations.map(spec => (
                               <option key={spec} value={spec}>{spec}</option>
                             ))}
                           </select>
@@ -301,7 +332,7 @@ const DoctorForm: React.FC<DoctorFormProps> = ({
                             className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white/80 backdrop-blur-sm"
                           >
                             <option value="">Select Department</option>
-                            {departments.filter(dept => dept !== 'All').map(dept => (
+                            {localDepartments.filter(dept => dept !== 'All').map(dept => (
                               <option key={dept} value={dept}>{dept}</option>
                             ))}
                           </select>

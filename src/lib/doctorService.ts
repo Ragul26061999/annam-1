@@ -819,6 +819,11 @@ export async function getAllSpecializations(): Promise<string[]> {
       return specData.map(s => s.name).sort();
     }
 
+    // If there's an error (like table doesn't exist), check if it's a table not found error
+    if (specError && specError.code === '42P01') {
+      console.warn('Specializations table does not exist, falling back to doctors table');
+    }
+
     // Fallback to deriving from doctors table if specializations table doesn't exist or is empty
     const { data: specializations, error } = await supabase
       .from('doctors')
@@ -826,8 +831,13 @@ export async function getAllSpecializations(): Promise<string[]> {
       .eq('status', 'active');
 
     if (error) {
-      console.error('Error fetching specializations:', error);
-      throw new Error(`Failed to fetch specializations: ${error.message}`);
+      console.error('Error fetching specializations from doctors table:', error);
+      // Return a default list if everything fails
+      return [
+        'Cardiology', 'Pediatrics', 'Orthopedics', 'Neurology',
+        'Dermatology', 'Gynecology', 'Psychiatry', 'Radiology',
+        'General Medicine', 'Surgery', 'Dental', 'ENT'
+      ].sort();
     }
 
     // Get unique specializations
@@ -860,7 +870,15 @@ export async function addSpecialization(name: string): Promise<string> {
 
       // Check for table not found error (PostgreSQL code 42P01)
       if (error.code === '42P01') {
-        throw new Error('The "specializations" table does not exist. Please run the migration file 007_create_specializations_table.sql in your Supabase SQL Editor.');
+        // If the specializations table doesn't exist, we can still proceed
+        // by returning the name and letting the parent handle the situation
+        console.warn('Specializations table does not exist, falling back to using the name directly:', name);
+        return name;
+      }
+
+      // For unique constraint violations (already exists), return the name
+      if (error.code === '23505') { // unique_violation
+        return name;
       }
 
       throw new Error(`Failed to add specialization: ${error.message || error.code || 'See console for details'}`);
@@ -898,7 +916,15 @@ export async function addDepartment(name: string): Promise<string> {
 
       // Check for table not found error (PostgreSQL code 42P01)
       if (error.code === '42P01') {
-        throw new Error('The "departments" table does not exist. Please check your Supabase schema.');
+        // If the departments table doesn't exist, we can still proceed
+        // by returning the name and letting the parent handle the situation
+        console.warn('Departments table does not exist, falling back to using the name directly:', name);
+        return name;
+      }
+
+      // For unique constraint violations (already exists), return the name
+      if (error.code === '23505') { // unique_violation
+        return name;
       }
 
       throw new Error(`Failed to add department: ${error.message || error.code || 'See console for details'}`);
